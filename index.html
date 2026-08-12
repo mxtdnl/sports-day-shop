@@ -62,6 +62,21 @@
     font:500 11px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;
     color:var(--chalk-dim);margin-top:6px;
   }
+  .header-tools{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .toggle{
+    border:2px solid var(--line);background:transparent;color:var(--chalk-dim);
+    font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+    padding:10px 14px;border-radius:var(--radius);cursor:pointer;
+  }
+  .toggle:hover{border-color:var(--orange);color:var(--orange)}
+  .toggle:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+  .toggle[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:var(--ink)}
+  .edit-banner{
+    display:none;margin-top:18px;border:2px dashed var(--orange);border-radius:var(--radius);
+    padding:10px 14px;font:500 11px/1.5 var(--mono);letter-spacing:.08em;color:var(--orange);
+    text-transform:uppercase;
+  }
+  body.editing .edit-banner{display:block}
 
   /* ---------- layout ---------- */
   .grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
@@ -81,7 +96,7 @@
   }
 
   /* ---------- team strip ---------- */
-  .teams{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}
+  .teams{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
   @media(max-width:920px){.teams{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
   .team{
     border:2px solid var(--line);background:var(--paper);border-radius:var(--radius);
@@ -99,9 +114,10 @@
   }
   .team .t-name{
     font-weight:800;font-size:14px;letter-spacing:.03em;text-transform:uppercase;
-    border:none;background:transparent;color:var(--chalk);width:100%;
+    border:none;background:transparent;color:var(--chalk);width:100%;display:block;
     font-family:var(--sans);padding:0 0 2px;
   }
+  .team input.t-name{border-bottom:1px dashed var(--line)}
   .team .t-name:focus{outline:1px dashed var(--orange);outline-offset:2px}
   .team .t-bal{font:600 22px/1.1 var(--mono);color:var(--green);margin-top:4px}
   .team .t-bal.low{color:var(--red)}
@@ -134,6 +150,26 @@
   .qty button:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
   .qty .n{font:600 15px/1 var(--mono);min-width:26px;text-align:center}
   .qty .n.has{color:var(--orange)}
+
+  /* ---------- edit-mode fields ---------- */
+  .f-text{
+    width:100%;background:transparent;border:1px solid var(--line-soft);border-radius:3px;
+    color:var(--chalk);font:700 13px/1 var(--sans);padding:6px 8px;letter-spacing:.02em;
+  }
+  .f-text.unit{font:400 12px/1 var(--mono);color:var(--chalk-dim)}
+  .f-text:focus,.price input:focus{outline:2px solid var(--orange);outline-offset:1px}
+  .row-del{
+    border:1px solid var(--line);background:transparent;color:var(--chalk-dim);
+    font:600 10px/1 var(--mono);letter-spacing:.08em;padding:6px 9px;border-radius:3px;cursor:pointer;
+  }
+  .row-del:hover{border-color:var(--red);color:var(--red)}
+  .add-row td{background:rgba(61,92,140,.14)}
+  .add-row .btn-add{
+    border:1px solid var(--orange);background:transparent;color:var(--orange);
+    font:600 10px/1 var(--mono);letter-spacing:.08em;padding:7px 10px;border-radius:3px;cursor:pointer;
+    white-space:nowrap;
+  }
+  .add-row .btn-add:hover{background:var(--orange);color:var(--ink)}
 
   /* ---------- order panel ---------- */
   .order-body{padding:14px 16px}
@@ -205,15 +241,22 @@
       <h1>Materials <span>Stores</span></h1>
       <p>The Suspended City · Bridge Build · Points Requisition</p>
     </div>
+    <div class="header-tools">
+      <button class="toggle" id="edit-toggle" aria-pressed="false">Edit mode: off</button>
+    </div>
   </header>
+
+  <div class="edit-banner" id="edit-banner">
+    Edit mode — rename teams, rename materials, change units and prices, add or remove items. Purchasing is paused.
+  </div>
 
   <div class="teams" id="teams"></div>
 
   <div class="grid">
     <section class="panel">
-      <div class="panel-head"><span>Catalogue</span><span id="cat-note">Prices editable</span></div>
+      <div class="panel-head"><span>Catalogue</span><span id="cat-note">Select quantities</span></div>
       <table class="cat">
-        <thead><tr><th>Material</th><th>Unit</th><th style="text-align:right">Price</th><th style="text-align:right">Qty</th></tr></thead>
+        <thead><tr><th>Material</th><th>Unit</th><th style="text-align:right">Price</th><th style="text-align:right" id="cat-col4">Qty</th></tr></thead>
         <tbody id="catalogue"></tbody>
       </table>
     </section>
@@ -266,13 +309,21 @@
 
   var STARTING_BALANCE = 500;
   var state = {
-    teams: [1,2,3,4,5].map(function(i){ return {name:"Team "+i, balance:STARTING_BALANCE}; }),
+    teams: [1,2,3,4].map(function(i){ return {name:"Team "+i, balance:STARTING_BALANCE}; }),
     active: 0,
     cart: {},          // id -> qty
-    log: []            // {time, teamIdx, teamName, desc, amount, reversed}
+    log: [],           // {time, teamIdx, desc, amount, reversed}
+    editing: false
   };
 
   var $ = function(id){ return document.getElementById(id); };
+
+  var nextId = 1;
+  function newId(){ return "item" + (nextId++); }
+
+  function findMaterial(id){
+    return MATERIALS.filter(function(x){ return x.id===id; })[0];
+  }
 
   /* ---------- teams ---------- */
   function renderTeams(){
@@ -281,20 +332,26 @@
       var b = document.createElement("button");
       b.className = "team" + (i===state.active ? " active" : "");
       b.setAttribute("aria-pressed", i===state.active);
-      var nameInput = document.createElement("input");
-      nameInput.className = "t-name"; nameInput.value = t.name;
-      nameInput.setAttribute("aria-label","Team name");
-      nameInput.addEventListener("click", function(e){ e.stopPropagation(); });
-      nameInput.addEventListener("change", function(){
-        t.name = nameInput.value.trim() || ("Team "+(i+1));
-        renderOrder(); renderLog();
-      });
+      var nameEl;
+      if(state.editing){
+        nameEl = document.createElement("input");
+        nameEl.className = "t-name"; nameEl.value = t.name;
+        nameEl.setAttribute("aria-label","Team name");
+        nameEl.addEventListener("click", function(e){ e.stopPropagation(); });
+        nameEl.addEventListener("input", function(){
+          t.name = nameEl.value.trim() || ("Team "+(i+1));
+          renderOrder(); renderLog();
+        });
+      } else {
+        nameEl = document.createElement("div");
+        nameEl.className = "t-name"; nameEl.textContent = t.name;
+      }
       var bal = document.createElement("div");
       bal.className = "t-bal" + (t.balance < 50 ? " low" : "");
       bal.textContent = t.balance + " pts";
       var lab = document.createElement("div");
       lab.className = "t-label"; lab.textContent = "Balance";
-      b.appendChild(nameInput); b.appendChild(bal); b.appendChild(lab);
+      b.appendChild(nameEl); b.appendChild(bal); b.appendChild(lab);
       b.addEventListener("click", function(){
         state.active = i; state.cart = {};
         renderTeams(); renderCatalogue(); renderOrder();
@@ -304,67 +361,178 @@
   }
 
   /* ---------- catalogue ---------- */
+  function ptsSuffix(){
+    var pts = document.createElement("span"); pts.textContent = " pts";
+    pts.style.cssText = "font:500 10px/1 var(--mono);color:var(--chalk-dim)";
+    return pts;
+  }
+
   function renderCatalogue(){
     var tb = $("catalogue"); tb.innerHTML = "";
     MATERIALS.forEach(function(m){
-      var tr = document.createElement("tr");
-
-      var td1 = document.createElement("td");
-      td1.innerHTML = '<span class="mat-name">'+m.name+'</span>';
-      var td2 = document.createElement("td");
-      td2.innerHTML = '<span class="mat-unit">'+m.unit+'</span>';
-
-      var td3 = document.createElement("td");
-      td3.style.textAlign = "right";
-      var priceWrap = document.createElement("span"); priceWrap.className = "price";
-      var pInput = document.createElement("input");
-      pInput.type = "number"; pInput.min = "0"; pInput.value = m.price;
-      pInput.setAttribute("aria-label","Price for "+m.name);
-      pInput.addEventListener("change", function(){
-        var v = parseInt(pInput.value,10);
-        m.price = (isNaN(v)||v<0) ? m.price : v;
-        pInput.value = m.price;
-        renderOrder();
-      });
-      priceWrap.appendChild(pInput);
-      var pts = document.createElement("span"); pts.textContent = " pts";
-      pts.style.cssText = "font:500 10px/1 var(--mono);color:var(--chalk-dim)";
-      td3.appendChild(priceWrap); td3.appendChild(pts);
-
-      var td4 = document.createElement("td");
-      var q = document.createElement("div"); q.className = "qty";
-      var minus = document.createElement("button"); minus.textContent = "−";
-      minus.setAttribute("aria-label","Remove one "+m.name);
-      var n = document.createElement("span"); n.className = "n"; 
-      var plus = document.createElement("button"); plus.textContent = "+";
-      plus.setAttribute("aria-label","Add one "+m.name);
-      function refresh(){
-        var c = state.cart[m.id]||0;
-        n.textContent = c; n.className = "n" + (c>0 ? " has" : "");
-      }
-      minus.addEventListener("click", function(){
-        if((state.cart[m.id]||0)>0){ state.cart[m.id]--; if(!state.cart[m.id]) delete state.cart[m.id]; }
-        refresh(); renderOrder();
-      });
-      plus.addEventListener("click", function(){
-        state.cart[m.id] = (state.cart[m.id]||0)+1;
-        refresh(); renderOrder();
-      });
-      refresh();
-      q.appendChild(minus); q.appendChild(n); q.appendChild(plus);
-      td4.appendChild(q);
-
-      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
-      tb.appendChild(tr);
+      tb.appendChild(state.editing ? editRow(m) : shopRow(m));
     });
+    if(state.editing) tb.appendChild(addRow());
+  }
+
+  /* a normal purchasing row: read-only details, quantity steppers */
+  function shopRow(m){
+    var tr = document.createElement("tr");
+
+    var td1 = document.createElement("td");
+    var nameEl = document.createElement("span");
+    nameEl.className = "mat-name"; nameEl.textContent = m.name;
+    td1.appendChild(nameEl);
+
+    var td2 = document.createElement("td");
+    var unitEl = document.createElement("span");
+    unitEl.className = "mat-unit"; unitEl.textContent = m.unit;
+    td2.appendChild(unitEl);
+
+    var td3 = document.createElement("td");
+    td3.style.textAlign = "right";
+    var priceWrap = document.createElement("span");
+    priceWrap.className = "price"; priceWrap.textContent = m.price;
+    td3.appendChild(priceWrap); td3.appendChild(ptsSuffix());
+
+    var td4 = document.createElement("td");
+    var q = document.createElement("div"); q.className = "qty";
+    var minus = document.createElement("button"); minus.textContent = "−";
+    minus.setAttribute("aria-label","Remove one "+m.name);
+    var n = document.createElement("span"); n.className = "n";
+    var plus = document.createElement("button"); plus.textContent = "+";
+    plus.setAttribute("aria-label","Add one "+m.name);
+    function refresh(){
+      var c = state.cart[m.id]||0;
+      n.textContent = c; n.className = "n" + (c>0 ? " has" : "");
+    }
+    minus.addEventListener("click", function(){
+      if((state.cart[m.id]||0)>0){ state.cart[m.id]--; if(!state.cart[m.id]) delete state.cart[m.id]; }
+      refresh(); renderOrder();
+    });
+    plus.addEventListener("click", function(){
+      state.cart[m.id] = (state.cart[m.id]||0)+1;
+      refresh(); renderOrder();
+    });
+    refresh();
+    q.appendChild(minus); q.appendChild(n); q.appendChild(plus);
+    td4.appendChild(q);
+
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+    return tr;
+  }
+
+  /* an edit-mode row: name, unit and price are all editable, plus delete */
+  function editRow(m){
+    var tr = document.createElement("tr");
+
+    var td1 = document.createElement("td");
+    var nameInput = document.createElement("input");
+    nameInput.className = "f-text"; nameInput.value = m.name;
+    nameInput.setAttribute("aria-label","Name for "+m.name);
+    nameInput.addEventListener("input", function(){
+      m.name = nameInput.value;
+      renderOrder();
+    });
+    td1.appendChild(nameInput);
+
+    var td2 = document.createElement("td");
+    var unitInput = document.createElement("input");
+    unitInput.className = "f-text unit"; unitInput.value = m.unit;
+    unitInput.setAttribute("aria-label","Unit for "+m.name);
+    unitInput.addEventListener("input", function(){ m.unit = unitInput.value; });
+    td2.appendChild(unitInput);
+
+    var td3 = document.createElement("td");
+    td3.style.textAlign = "right";
+    var priceWrap = document.createElement("span"); priceWrap.className = "price";
+    var pInput = document.createElement("input");
+    pInput.type = "number"; pInput.min = "0"; pInput.value = m.price;
+    pInput.setAttribute("aria-label","Price for "+m.name);
+    pInput.addEventListener("change", function(){
+      var v = parseInt(pInput.value,10);
+      m.price = (isNaN(v)||v<0) ? m.price : v;
+      pInput.value = m.price;
+      renderOrder();
+    });
+    priceWrap.appendChild(pInput);
+    td3.appendChild(priceWrap); td3.appendChild(ptsSuffix());
+
+    var td4 = document.createElement("td");
+    td4.style.textAlign = "right";
+    var del = document.createElement("button");
+    del.className = "row-del"; del.textContent = "REMOVE";
+    del.setAttribute("aria-label","Remove "+m.name+" from the catalogue");
+    del.addEventListener("click", function(){
+      MATERIALS = MATERIALS.filter(function(x){ return x.id !== m.id; });
+      delete state.cart[m.id];
+      renderCatalogue(); renderOrder();
+    });
+    td4.appendChild(del);
+
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+    return tr;
+  }
+
+  /* trailing row in edit mode for adding a new material */
+  function addRow(){
+    var tr = document.createElement("tr"); tr.className = "add-row";
+
+    var td1 = document.createElement("td");
+    var nameInput = document.createElement("input");
+    nameInput.className = "f-text"; nameInput.placeholder = "New material…";
+    nameInput.setAttribute("aria-label","New material name");
+    td1.appendChild(nameInput);
+
+    var td2 = document.createElement("td");
+    var unitInput = document.createElement("input");
+    unitInput.className = "f-text unit"; unitInput.placeholder = "per unit";
+    unitInput.setAttribute("aria-label","New material unit");
+    td2.appendChild(unitInput);
+
+    var td3 = document.createElement("td");
+    td3.style.textAlign = "right";
+    var priceWrap = document.createElement("span"); priceWrap.className = "price";
+    var pInput = document.createElement("input");
+    pInput.type = "number"; pInput.min = "0"; pInput.value = "10";
+    pInput.setAttribute("aria-label","New material price");
+    priceWrap.appendChild(pInput);
+    td3.appendChild(priceWrap); td3.appendChild(ptsSuffix());
+
+    var td4 = document.createElement("td");
+    td4.style.textAlign = "right";
+    var add = document.createElement("button");
+    add.className = "btn-add"; add.textContent = "+ ADD";
+    function commit(){
+      var name = nameInput.value.trim();
+      if(!name){ nameInput.focus(); return; }
+      var v = parseInt(pInput.value,10);
+      MATERIALS.push({
+        id: newId(),
+        name: name,
+        unit: unitInput.value.trim() || "per unit",
+        price: (isNaN(v)||v<0) ? 0 : v
+      });
+      renderCatalogue();
+      var fresh = $("catalogue").querySelector(".add-row .f-text");
+      if(fresh) fresh.focus();
+    }
+    add.addEventListener("click", commit);
+    [nameInput, unitInput, pInput].forEach(function(el){
+      el.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); commit(); } });
+    });
+    td4.appendChild(add);
+
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+    return tr;
   }
 
   /* ---------- order ---------- */
   function cartTotal(){
     var t = 0;
     Object.keys(state.cart).forEach(function(id){
-      var m = MATERIALS.filter(function(x){return x.id===id;})[0];
-      t += m.price * state.cart[id];
+      var m = findMaterial(id);
+      if(m) t += m.price * state.cart[id];
     });
     return t;
   }
@@ -381,10 +549,13 @@
       lines.className = "";
       lines.innerHTML = "";
       ids.forEach(function(id){
-        var m = MATERIALS.filter(function(x){return x.id===id;})[0];
+        var m = findMaterial(id);
+        if(!m) return;
         var qty = state.cart[id];
         var d = document.createElement("div"); d.className = "o-line";
-        d.innerHTML = "<span>"+qty+" × "+m.name+"</span><span>"+(m.price*qty)+"</span>";
+        var left = document.createElement("span"); left.textContent = qty+" × "+m.name;
+        var right = document.createElement("span"); right.textContent = m.price*qty;
+        d.appendChild(left); d.appendChild(right);
         lines.appendChild(d);
       });
     }
@@ -394,8 +565,11 @@
     var rEl = $("order-remain");
     rEl.textContent = remain + " pts";
     rEl.className = remain < 0 ? "neg" : "";
-    $("buy").disabled = !ids.length || remain < 0;
-    $("buy").textContent = remain < 0 ? "Insufficient points" : "Confirm purchase";
+    var buy = $("buy");
+    buy.disabled = state.editing || !ids.length || remain < 0;
+    buy.textContent = state.editing ? "Editing catalogue"
+                    : remain < 0 ? "Insufficient points"
+                    : "Confirm purchase";
   }
 
   /* ---------- ledger ---------- */
@@ -438,14 +612,30 @@
     });
   }
 
+  /* ---------- edit mode ---------- */
+  function setEditing(on){
+    state.editing = on;
+    document.body.classList.toggle("editing", on);
+    var t = $("edit-toggle");
+    t.setAttribute("aria-pressed", on);
+    t.textContent = "Edit mode: " + (on ? "on" : "off");
+    $("cat-note").textContent = on ? "Editing catalogue" : "Select quantities";
+    $("cat-col4").textContent = on ? "Remove" : "Qty";
+    if(on) state.cart = {};
+    renderTeams(); renderCatalogue(); renderOrder(); renderLog();
+  }
+
+  $("edit-toggle").addEventListener("click", function(){ setEditing(!state.editing); });
+
   /* ---------- actions ---------- */
   $("buy").addEventListener("click", function(){
+    if(state.editing) return;
     var total = cartTotal();
     var team = state.teams[state.active];
     if(total <= 0 || total > team.balance) return;
     var desc = Object.keys(state.cart).map(function(id){
-      var m = MATERIALS.filter(function(x){return x.id===id;})[0];
-      return state.cart[id]+"× "+m.name;
+      var m = findMaterial(id);
+      return state.cart[id]+"× "+(m ? m.name : "item");
     }).join(", ");
     team.balance -= total;
     state.log.push({time:stamp(), teamIdx:state.active, desc:desc, amount:-total, reversed:false});

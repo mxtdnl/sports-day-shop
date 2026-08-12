@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Materials Stores — Bridge Build</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#10243E;          /* blueprint navy */
+    --paper:#16335B;        /* panel navy */
+    --line:#3D5C8C;         /* drafting line */
+    --line-soft:#27466F;
+    --chalk:#E8EEF7;        /* primary text */
+    --chalk-dim:#9FB3CF;
+    --orange:#FF8A3D;       /* safety orange accent */
+    --orange-deep:#E06A1B;
+    --green:#7FD8A6;
+    --red:#FF7A7A;
+    --radius:4px;
+    --mono:'IBM Plex Mono',monospace;
+    --sans:'Archivo',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--sans);
+    background:var(--ink);
+    background-image:
+      linear-gradient(rgba(61,92,140,.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(61,92,140,.14) 1px, transparent 1px);
+    background-size:28px 28px;
+    color:var(--chalk);
+    min-height:100%;
+    padding:24px 20px 64px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+
+  /* ---------- header ---------- */
+  header{
+    border:2px solid var(--line);
+    background:var(--paper);
+    border-radius:var(--radius);
+    padding:18px 22px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:18px;
+    position:relative;
+  }
+  header::before{
+    content:"DWG NO. SC-01 · REV A";
+    position:absolute;top:8px;right:14px;
+    font:500 10px/1 var(--mono);letter-spacing:.12em;color:var(--chalk-dim);
+  }
+  .title-block h1{
+    font-family:var(--sans);
+    font-variation-settings:"wdth" 70;
+    font-weight:850;font-size:clamp(26px,4vw,40px);
+    letter-spacing:.04em;text-transform:uppercase;line-height:1;
+  }
+  .title-block h1 span{color:var(--orange)}
+  .title-block p{
+    font:500 11px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--chalk-dim);margin-top:6px;
+  }
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+  @media(max-width:920px){.grid{grid-template-columns:1fr}}
+
+  .panel{
+    border:2px solid var(--line);
+    background:var(--paper);
+    border-radius:var(--radius);
+  }
+  .panel-head{
+    padding:10px 16px;
+    border-bottom:2px solid var(--line);
+    font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+    color:var(--chalk-dim);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+
+  /* ---------- team strip ---------- */
+  .teams{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}
+  @media(max-width:920px){.teams{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+  .team{
+    border:2px solid var(--line);background:var(--paper);border-radius:var(--radius);
+    padding:12px 12px 10px;cursor:pointer;text-align:left;color:var(--chalk);
+    transition:border-color .12s, transform .12s;
+    position:relative;
+  }
+  .team:hover{border-color:var(--orange)}
+  .team:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+  .team.active{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}
+  .team.active::after{
+    content:"ACTIVE";position:absolute;top:-9px;right:8px;
+    background:var(--orange);color:var(--ink);
+    font:700 9px/1 var(--mono);letter-spacing:.1em;padding:3px 6px;border-radius:2px;
+  }
+  .team .t-name{
+    font-weight:800;font-size:14px;letter-spacing:.03em;text-transform:uppercase;
+    border:none;background:transparent;color:var(--chalk);width:100%;
+    font-family:var(--sans);padding:0 0 2px;
+  }
+  .team .t-name:focus{outline:1px dashed var(--orange);outline-offset:2px}
+  .team .t-bal{font:600 22px/1.1 var(--mono);color:var(--green);margin-top:4px}
+  .team .t-bal.low{color:var(--red)}
+  .team .t-label{font:500 9px/1 var(--mono);letter-spacing:.14em;color:var(--chalk-dim);margin-top:4px;text-transform:uppercase}
+
+  /* ---------- catalogue ---------- */
+  table.cat{width:100%;border-collapse:collapse}
+  table.cat th{
+    font:600 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--chalk-dim);text-align:left;padding:10px 14px;border-bottom:1px solid var(--line-soft);
+  }
+  table.cat td{
+    padding:9px 14px;border-bottom:1px solid var(--line-soft);vertical-align:middle;
+    font-size:14px;
+  }
+  table.cat tr:last-child td{border-bottom:none}
+  .mat-name{font-weight:700;letter-spacing:.02em}
+  .mat-unit{font:400 11px/1.3 var(--mono);color:var(--chalk-dim)}
+  .price{font:600 14px/1 var(--mono);color:var(--orange);white-space:nowrap}
+  .price input{
+    width:56px;background:transparent;border:1px solid var(--line-soft);border-radius:3px;
+    color:var(--orange);font:600 13px/1 var(--mono);padding:4px 6px;text-align:right;
+  }
+  .qty{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+  .qty button{
+    width:28px;height:28px;border:1px solid var(--line);background:transparent;color:var(--chalk);
+    font:600 16px/1 var(--mono);border-radius:3px;cursor:pointer;
+  }
+  .qty button:hover{border-color:var(--orange);color:var(--orange)}
+  .qty button:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+  .qty .n{font:600 15px/1 var(--mono);min-width:26px;text-align:center}
+  .qty .n.has{color:var(--orange)}
+
+  /* ---------- order panel ---------- */
+  .order-body{padding:14px 16px}
+  .order-empty{font:400 12px/1.6 var(--mono);color:var(--chalk-dim)}
+  .o-line{display:flex;justify-content:space-between;gap:10px;font:400 13px/1.7 var(--mono)}
+  .o-line span:last-child{color:var(--orange)}
+  .o-total{
+    display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;
+    border-top:1px dashed var(--line);
+    font:600 15px/1 var(--mono);
+  }
+  .o-remain{display:flex;justify-content:space-between;margin-top:8px;font:500 12px/1 var(--mono);color:var(--chalk-dim)}
+  .o-remain b{color:var(--green);font-weight:600}
+  .o-remain b.neg{color:var(--red)}
+  .btn{
+    width:100%;margin-top:14px;padding:13px;border:none;border-radius:var(--radius);
+    background:var(--orange);color:var(--ink);
+    font:800 13px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;
+  }
+  .btn:hover{background:var(--orange-deep)}
+  .btn:focus-visible{outline:3px solid var(--chalk);outline-offset:2px}
+  .btn:disabled{background:var(--line-soft);color:var(--chalk-dim);cursor:not-allowed}
+  .btn-ghost{
+    width:100%;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);
+    background:transparent;color:var(--chalk-dim);
+    font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+  }
+  .btn-ghost:hover{border-color:var(--orange);color:var(--orange)}
+
+  /* ---------- ledger ---------- */
+  .ledger{margin-top:18px}
+  .ledger-body{padding:0;max-height:320px;overflow:auto}
+  table.log{width:100%;border-collapse:collapse;font:400 12px/1.5 var(--mono)}
+  table.log td{padding:8px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  table.log .lt{color:var(--chalk-dim);white-space:nowrap}
+  table.log .lteam{font-weight:600;white-space:nowrap}
+  table.log .lamt{color:var(--orange);text-align:right;white-space:nowrap}
+  table.log .lamt.credit{color:var(--green)}
+  .undo{
+    border:1px solid var(--line);background:transparent;color:var(--chalk-dim);
+    font:500 10px/1 var(--mono);padding:4px 8px;border-radius:3px;cursor:pointer;letter-spacing:.08em;
+  }
+  .undo:hover{border-color:var(--red);color:var(--red)}
+  .empty-log{padding:16px;font:400 12px/1.6 var(--mono);color:var(--chalk-dim)}
+
+  /* adjust balance */
+  .adjust{display:flex;gap:8px;padding:12px 16px;border-top:2px solid var(--line);align-items:center;flex-wrap:wrap}
+  .adjust label{font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim)}
+  .adjust input{
+    width:80px;background:transparent;border:1px solid var(--line-soft);border-radius:3px;
+    color:var(--chalk);font:500 13px/1 var(--mono);padding:6px 8px;text-align:right;
+  }
+  .adjust button{
+    border:1px solid var(--line);background:transparent;color:var(--chalk);
+    font:600 11px/1 var(--mono);padding:7px 10px;border-radius:3px;cursor:pointer;letter-spacing:.06em;
+  }
+  .adjust button:hover{border-color:var(--orange);color:var(--orange)}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="title-block">
+      <h1>Materials <span>Stores</span></h1>
+      <p>The Suspended City · Bridge Build · Points Requisition</p>
+    </div>
+  </header>
+
+  <div class="teams" id="teams"></div>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="panel-head"><span>Catalogue</span><span id="cat-note">Prices editable</span></div>
+      <table class="cat">
+        <thead><tr><th>Material</th><th>Unit</th><th style="text-align:right">Price</th><th style="text-align:right">Qty</th></tr></thead>
+        <tbody id="catalogue"></tbody>
+      </table>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head"><span>Requisition</span><span id="order-team"></span></div>
+      <div class="order-body">
+        <div id="order-lines" class="order-empty">No items selected.</div>
+        <div class="o-total"><span>TOTAL</span><span id="order-total">0 pts</span></div>
+        <div class="o-remain"><span>Balance after purchase</span><b id="order-remain">—</b></div>
+        <button class="btn" id="buy" disabled>Confirm purchase</button>
+        <button class="btn-ghost" id="clear">Clear selection</button>
+      </div>
+    </aside>
+  </div>
+
+  <section class="panel ledger">
+    <div class="panel-head"><span>Transaction ledger</span><button class="btn-ghost" style="width:auto;margin:0;padding:6px 10px" id="export">Copy summary</button></div>
+    <div class="ledger-body">
+      <table class="log"><tbody id="log"><tr><td class="empty-log">No transactions yet.</td></tr></tbody></table>
+    </div>
+    <div class="adjust">
+      <label>Manual adjustment</label>
+      <input type="number" id="adj-amt" placeholder="±points">
+      <button id="adj-apply">Apply to active team</button>
+      <span style="font:400 10px/1.4 var(--mono);color:var(--chalk-dim)">Positive adds points, negative deducts. Use for bonuses or penalties.</span>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var MATERIALS = [
+    {id:"balsa",   name:"Balsa wood strips",  unit:"per strip",      price:40},
+    {id:"chop",    name:"Bamboo chopsticks",  unit:"per pair",       price:30},
+    {id:"skewer",  name:"Bamboo skewers",     unit:"per skewer",     price:20},
+    {id:"card",    name:"Card",               unit:"per A4 sheet",   price:15},
+    {id:"lolly",   name:"Lollypop sticks",    unit:"per stick",      price:15},
+    {id:"mask",    name:"Masking tape",       unit:"per 30 cm",      price:12},
+    {id:"sello",   name:"Sellotape",          unit:"per 30 cm",      price:10},
+    {id:"pipe",    name:"Pipe cleaners",      unit:"per cleaner",    price:10},
+    {id:"string",  name:"String",             unit:"per metre",      price:8},
+    {id:"bulldog", name:"Bulldog clips",      unit:"per clip",       price:8},
+    {id:"rubber",  name:"Rubber bands",       unit:"per band",       price:5},
+    {id:"paper",   name:"Paperclips",         unit:"per clip",       price:2}
+  ];
+
+  var STARTING_BALANCE = 500;
+  var state = {
+    teams: [1,2,3,4,5].map(function(i){ return {name:"Team "+i, balance:STARTING_BALANCE}; }),
+    active: 0,
+    cart: {},          // id -> qty
+    log: []            // {time, teamIdx, teamName, desc, amount, reversed}
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- teams ---------- */
+  function renderTeams(){
+    var el = $("teams"); el.innerHTML = "";
+    state.teams.forEach(function(t, i){
+      var b = document.createElement("button");
+      b.className = "team" + (i===state.active ? " active" : "");
+      b.setAttribute("aria-pressed", i===state.active);
+      var nameInput = document.createElement("input");
+      nameInput.className = "t-name"; nameInput.value = t.name;
+      nameInput.setAttribute("aria-label","Team name");
+      nameInput.addEventListener("click", function(e){ e.stopPropagation(); });
+      nameInput.addEventListener("change", function(){
+        t.name = nameInput.value.trim() || ("Team "+(i+1));
+        renderOrder(); renderLog();
+      });
+      var bal = document.createElement("div");
+      bal.className = "t-bal" + (t.balance < 50 ? " low" : "");
+      bal.textContent = t.balance + " pts";
+      var lab = document.createElement("div");
+      lab.className = "t-label"; lab.textContent = "Balance";
+      b.appendChild(nameInput); b.appendChild(bal); b.appendChild(lab);
+      b.addEventListener("click", function(){
+        state.active = i; state.cart = {};
+        renderTeams(); renderCatalogue(); renderOrder();
+      });
+      el.appendChild(b);
+    });
+  }
+
+  /* ---------- catalogue ---------- */
+  function renderCatalogue(){
+    var tb = $("catalogue"); tb.innerHTML = "";
+    MATERIALS.forEach(function(m){
+      var tr = document.createElement("tr");
+
+      var td1 = document.createElement("td");
+      td1.innerHTML = '<span class="mat-name">'+m.name+'</span>';
+      var td2 = document.createElement("td");
+      td2.innerHTML = '<span class="mat-unit">'+m.unit+'</span>';
+
+      var td3 = document.createElement("td");
+      td3.style.textAlign = "right";
+      var priceWrap = document.createElement("span"); priceWrap.className = "price";
+      var pInput = document.createElement("input");
+      pInput.type = "number"; pInput.min = "0"; pInput.value = m.price;
+      pInput.setAttribute("aria-label","Price for "+m.name);
+      pInput.addEventListener("change", function(){
+        var v = parseInt(pInput.value,10);
+        m.price = (isNaN(v)||v<0) ? m.price : v;
+        pInput.value = m.price;
+        renderOrder();
+      });
+      priceWrap.appendChild(pInput);
+      var pts = document.createElement("span"); pts.textContent = " pts";
+      pts.style.cssText = "font:500 10px/1 var(--mono);color:var(--chalk-dim)";
+      td3.appendChild(priceWrap); td3.appendChild(pts);
+
+      var td4 = document.createElement("td");
+      var q = document.createElement("div"); q.className = "qty";
+      var minus = document.createElement("button"); minus.textContent = "−";
+      minus.setAttribute("aria-label","Remove one "+m.name);
+      var n = document.createElement("span"); n.className = "n"; 
+      var plus = document.createElement("button"); plus.textContent = "+";
+      plus.setAttribute("aria-label","Add one "+m.name);
+      function refresh(){
+        var c = state.cart[m.id]||0;
+        n.textContent = c; n.className = "n" + (c>0 ? " has" : "");
+      }
+      minus.addEventListener("click", function(){
+        if((state.cart[m.id]||0)>0){ state.cart[m.id]--; if(!state.cart[m.id]) delete state.cart[m.id]; }
+        refresh(); renderOrder();
+      });
+      plus.addEventListener("click", function(){
+        state.cart[m.id] = (state.cart[m.id]||0)+1;
+        refresh(); renderOrder();
+      });
+      refresh();
+      q.appendChild(minus); q.appendChild(n); q.appendChild(plus);
+      td4.appendChild(q);
+
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+      tb.appendChild(tr);
+    });
+  }
+
+  /* ---------- order ---------- */
+  function cartTotal(){
+    var t = 0;
+    Object.keys(state.cart).forEach(function(id){
+      var m = MATERIALS.filter(function(x){return x.id===id;})[0];
+      t += m.price * state.cart[id];
+    });
+    return t;
+  }
+
+  function renderOrder(){
+    var team = state.teams[state.active];
+    $("order-team").textContent = team.name.toUpperCase();
+    var lines = $("order-lines");
+    var ids = Object.keys(state.cart);
+    if(!ids.length){
+      lines.className = "order-empty";
+      lines.textContent = "No items selected.";
+    } else {
+      lines.className = "";
+      lines.innerHTML = "";
+      ids.forEach(function(id){
+        var m = MATERIALS.filter(function(x){return x.id===id;})[0];
+        var qty = state.cart[id];
+        var d = document.createElement("div"); d.className = "o-line";
+        d.innerHTML = "<span>"+qty+" × "+m.name+"</span><span>"+(m.price*qty)+"</span>";
+        lines.appendChild(d);
+      });
+    }
+    var total = cartTotal();
+    $("order-total").textContent = total + " pts";
+    var remain = team.balance - total;
+    var rEl = $("order-remain");
+    rEl.textContent = remain + " pts";
+    rEl.className = remain < 0 ? "neg" : "";
+    $("buy").disabled = !ids.length || remain < 0;
+    $("buy").textContent = remain < 0 ? "Insufficient points" : "Confirm purchase";
+  }
+
+  /* ---------- ledger ---------- */
+  function pad(n){ return (n<10?"0":"")+n; }
+  function stamp(){
+    var d = new Date();
+    return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  }
+
+  function renderLog(){
+    var tb = $("log"); tb.innerHTML = "";
+    if(!state.log.length){
+      tb.innerHTML = '<tr><td class="empty-log">No transactions yet.</td></tr>';
+      return;
+    }
+    state.log.slice().reverse().forEach(function(entry){
+      var tr = document.createElement("tr");
+      if(entry.reversed) tr.style.opacity = ".4";
+      var amtClass = entry.amount > 0 ? "lamt credit" : "lamt";
+      var amtStr = (entry.amount>0?"+":"") + entry.amount;
+      tr.innerHTML =
+        '<td class="lt">'+entry.time+'</td>' +
+        '<td class="lteam">'+state.teams[entry.teamIdx].name+'</td>' +
+        '<td>'+entry.desc+(entry.reversed?' <em>(reversed)</em>':'')+'</td>' +
+        '<td class="'+amtClass+'">'+amtStr+'</td>';
+      var tdU = document.createElement("td");
+      tdU.style.textAlign = "right";
+      if(!entry.reversed){
+        var u = document.createElement("button");
+        u.className = "undo"; u.textContent = "UNDO";
+        u.addEventListener("click", function(){
+          entry.reversed = true;
+          state.teams[entry.teamIdx].balance -= entry.amount;
+          renderTeams(); renderOrder(); renderLog();
+        });
+        tdU.appendChild(u);
+      }
+      tr.appendChild(tdU);
+      tb.appendChild(tr);
+    });
+  }
+
+  /* ---------- actions ---------- */
+  $("buy").addEventListener("click", function(){
+    var total = cartTotal();
+    var team = state.teams[state.active];
+    if(total <= 0 || total > team.balance) return;
+    var desc = Object.keys(state.cart).map(function(id){
+      var m = MATERIALS.filter(function(x){return x.id===id;})[0];
+      return state.cart[id]+"× "+m.name;
+    }).join(", ");
+    team.balance -= total;
+    state.log.push({time:stamp(), teamIdx:state.active, desc:desc, amount:-total, reversed:false});
+    state.cart = {};
+    renderTeams(); renderCatalogue(); renderOrder(); renderLog();
+  });
+
+  $("clear").addEventListener("click", function(){
+    state.cart = {};
+    renderCatalogue(); renderOrder();
+  });
+
+  $("adj-apply").addEventListener("click", function(){
+    var v = parseInt($("adj-amt").value,10);
+    if(isNaN(v) || v===0) return;
+    var team = state.teams[state.active];
+    team.balance += v;
+    state.log.push({time:stamp(), teamIdx:state.active, desc: v>0 ? "Manual credit" : "Manual deduction", amount:v, reversed:false});
+    $("adj-amt").value = "";
+    renderTeams(); renderOrder(); renderLog();
+  });
+
+  $("export").addEventListener("click", function(){
+    var lines = ["MATERIALS STORES — SUMMARY",""];
+    state.teams.forEach(function(t){ lines.push(t.name+": "+t.balance+" pts remaining"); });
+    lines.push("","TRANSACTIONS:");
+    state.log.forEach(function(e){
+      lines.push("["+e.time+"] "+state.teams[e.teamIdx].name+" — "+e.desc+" ("+(e.amount>0?"+":"")+e.amount+")"+(e.reversed?" [REVERSED]":""));
+    });
+    var txt = lines.join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt);
+      $("export").textContent = "Copied";
+      setTimeout(function(){ $("export").textContent = "Copy summary"; }, 1500);
+    } else {
+      window.prompt("Copy summary:", txt);
+    }
+  });
+
+  renderTeams(); renderCatalogue(); renderOrder(); renderLog();
+})();
+</script>
+</body>
+</html>
